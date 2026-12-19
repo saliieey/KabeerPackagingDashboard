@@ -1,0 +1,22 @@
+{
+  "name": "Kabeer Packaging SPC — Production Board",
+  "short_name": "Kabeer Board",
+  "description": "Factory floor production control board with persistent local storage.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef1f5",
+  "theme_color": "#1e4fa3",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
