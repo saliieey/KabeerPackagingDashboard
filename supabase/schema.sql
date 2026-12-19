@@ -97,7 +97,45 @@ create trigger trg_board_meta_audit
 before update on public.board_meta
 for each row execute function public.handle_board_meta_audit();
 
--- 4. Explicit table grants & Row Level Security (strict: signed-in company users only)
+-- 4. Role-Based Access Control (Admin can edit, all other signed-in staff are View-Only)
+create table if not exists public.user_roles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  role text not null check (role in ('admin', 'viewer')),
+  created_at timestamptz not null default now()
+);
+
+revoke all on table public.user_roles from anon;
+revoke all on table public.user_roles from authenticated;
+grant select on table public.user_roles to authenticated;
+
+alter table public.user_roles enable row level security;
+
+drop policy if exists "Users can read own role" on public.user_roles;
+create policy "Users can read own role"
+  on public.user_roles for select
+  to authenticated
+  using (user_id = auth.uid());
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.user_roles
+    where user_id = auth.uid()
+      and role = 'admin'
+  );
+$$;
+
+revoke all on function public.is_admin() from public;
+revoke all on function public.is_admin() from anon;
+grant execute on function public.is_admin() to authenticated;
+
+-- 5. Explicit table grants & Row Level Security (strict: signed-in read, admin-only write)
 revoke all on table public.jobs from anon;
 revoke all on table public.board_meta from anon;
 grant select, insert, update on table public.jobs to authenticated;
@@ -113,17 +151,19 @@ create policy "Authenticated users can read jobs"
   using (true);
 
 drop policy if exists "Authenticated users can insert jobs" on public.jobs;
-create policy "Authenticated users can insert jobs"
+drop policy if exists "Admins can insert jobs" on public.jobs;
+create policy "Admins can insert jobs"
   on public.jobs for insert
   to authenticated
-  with check (true);
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated users can update jobs" on public.jobs;
-create policy "Authenticated users can update jobs"
+drop policy if exists "Admins can update jobs" on public.jobs;
+create policy "Admins can update jobs"
   on public.jobs for update
   to authenticated
-  using (true)
-  with check (true);
+  using (public.is_admin())
+  with check (public.is_admin());
 
 -- Note: No DELETE policy intentionally. Jobs are soft-deleted via deleted_at
 -- so accidental removals can always be undone or audited.
@@ -135,19 +175,21 @@ create policy "Authenticated users can read board meta"
   using (true);
 
 drop policy if exists "Authenticated users can update board meta" on public.board_meta;
-create policy "Authenticated users can update board meta"
+drop policy if exists "Admins can update board meta" on public.board_meta;
+create policy "Admins can update board meta"
   on public.board_meta for update
   to authenticated
-  using (true)
-  with check (true);
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated users can insert board meta" on public.board_meta;
-create policy "Authenticated users can insert board meta"
+drop policy if exists "Admins can insert board meta" on public.board_meta;
+create policy "Admins can insert board meta"
   on public.board_meta for insert
   to authenticated
-  with check (id = 'default');
+  with check (id = 'default' and public.is_admin());
 
--- 5. Enable Supabase Realtime for live multi-user sync
+-- 6. Enable Supabase Realtime for live multi-user sync
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

@@ -155,9 +155,13 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
   const [syncState, setSyncState] = useState<SyncState>("loading");
   const [syncMode, setSyncMode] = useState<SyncMode>(isCloudConfigured ? "cloud" : "file");
 
-  // Cloud auth state
+  // Cloud auth & role state (fail-closed: defaults to viewer until role is verified)
   const [authReady, setAuthReady] = useState(!isCloudConfigured);
   const [session, setSession] = useState<Session | null>(null);
+  const [role, setRole] = useState<"admin" | "viewer">(isCloudConfigured ? "viewer" : "admin");
+  const [roleReady, setRoleReady] = useState(!isCloudConfigured);
+  const isAdmin = !isCloudConfigured || role === "admin";
+  const lastUserIdRef = useRef<string | null>(null);
 
   const hydratedRef = useRef(false);
   const skipLocalSaveRef = useRef(true);
@@ -188,11 +192,16 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setSession(data.session ?? null);
+      const initialSession = data.session ?? null;
+      lastUserIdRef.current = initialSession?.user.id ?? null;
+      setSession(initialSession);
       setAuthReady(true);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      const nextUserId = nextSession?.user.id ?? null;
+      const userChanged = nextUserId !== lastUserIdRef.current;
+      lastUserIdRef.current = nextUserId;
       setSession(nextSession ?? null);
       if (!nextSession) {
         hydratedRef.current = false;
@@ -201,6 +210,11 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         setFinished([]);
         setBoardDate(todayCode());
         setLastSyncedAt(null);
+        setRole("viewer");
+        setRoleReady(false);
+      } else if (userChanged) {
+        setRole("viewer");
+        setRoleReady(false);
       }
     });
 
@@ -252,7 +266,7 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
       return;
     }
     try {
-      const [jobsRes, metaRes] = await Promise.all([
+      const [jobsRes, metaRes, roleRes] = await Promise.all([
         supabase
           .from("jobs")
           .select("*")
@@ -260,10 +274,19 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
           .order("sort_order", { ascending: true })
           .order("created_at", { ascending: true }),
         supabase.from("board_meta").select("*").eq("id", "default").maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle(),
       ]);
 
       if (jobsRes.error) throw jobsRes.error;
       if (metaRes.error) throw metaRes.error;
+
+      // Fail-closed: if role query errors or returns no admin row, stay viewer
+      if (!roleRes.error && roleRes.data?.role === "admin") {
+        setRole("admin");
+      } else {
+        setRole("viewer");
+      }
+      setRoleReady(true);
 
       const rows = (jobsRes.data || []) as JobRow[];
       const buckets = rowsToBuckets(rows);
@@ -521,6 +544,7 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
   // Actions
   const addPending = useCallback(
     async (name: string, section: string) => {
+      if (!isAdmin) return;
       const cleanName = name.trim().toUpperCase();
       if (!cleanName) return;
       const sortOrder = Date.now();
@@ -556,11 +580,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const addRunning = useCallback(
     async (name: string, location: string, progress: number) => {
+      if (!isAdmin) return;
       const cleanName = name.trim().toUpperCase();
       if (!cleanName) return;
       const sortOrder = Date.now();
@@ -597,11 +622,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const addFinished = useCallback(
     async (name: string, qty: number | null) => {
+      if (!isAdmin) return;
       const cleanName = name.trim().toUpperCase();
       if (!cleanName) return;
       const sortOrder = Date.now();
@@ -638,11 +664,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const movePendingToRunning = useCallback(
     async (job: PendingJob) => {
+      if (!isAdmin) return;
       const targetLocation = SECTION_TO_LOCATION[job.section] ?? "MANUAL";
       const sortOrder = Date.now();
       const moved: RunningJob = {
@@ -677,11 +704,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [fetchCloudBoard, onToast, session]
+    [fetchCloudBoard, isAdmin, onToast, session]
   );
 
   const moveRunningToFinished = useCallback(
     async (job: RunningJob) => {
+      if (!isAdmin) return;
       const sortOrder = Date.now();
       const moved: FinishedJob = {
         id: job.id,
@@ -716,11 +744,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [fetchCloudBoard, onToast, session]
+    [fetchCloudBoard, isAdmin, onToast, session]
   );
 
   const updateRunningLocation = useCallback(
     async (id: string, location: string) => {
+      if (!isAdmin) return;
       setRunning((p) => p.map((j) => (j.id === id ? { ...j, location } : j)));
       if (isCloudConfigured && supabase && session) {
         markCloudWriteStart();
@@ -734,11 +763,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [fetchCloudBoard, onToast, session]
+    [fetchCloudBoard, isAdmin, onToast, session]
   );
 
   const updateRunningProgress = useCallback(
     (id: string, progress: number) => {
+      if (!isAdmin) return;
       const clamped = Math.max(0, Math.min(100, Math.round(progress)));
       setRunning((p) => p.map((j) => (j.id === id ? { ...j, progress: clamped } : j)));
 
@@ -762,11 +792,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
 
       progressTimersRef.current.set(id, timer);
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const updateFinishedQty = useCallback(
     (id: string, qty: number | null) => {
+      if (!isAdmin) return;
       const clean = qty === null || !Number.isFinite(qty) || qty < 0 ? null : Math.round(qty);
       setFinished((p) => p.map((j) => (j.id === id ? { ...j, qty: clean } : j)));
 
@@ -790,11 +821,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
 
       qtyTimersRef.current.set(id, timer);
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const toggleFinishedDelivered = useCallback(
     async (job: FinishedJob) => {
+      if (!isAdmin) return;
       const nextDelivered = !job.delivered;
       setFinished((p) => p.map((j) => (j.id === job.id ? { ...j, delivered: nextDelivered } : j)));
 
@@ -813,11 +845,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const deletePending = useCallback(
     async (job: PendingJob, index: number) => {
+      if (!isAdmin) return;
       setPending((p) => p.filter((j) => j.id !== job.id));
 
       const undo = async () => {
@@ -852,11 +885,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [fetchCloudBoard, onToast, session]
+    [fetchCloudBoard, isAdmin, onToast, session]
   );
 
   const deleteRunning = useCallback(
     async (job: RunningJob, index: number) => {
+      if (!isAdmin) return;
       setRunning((p) => p.filter((j) => j.id !== job.id));
 
       const undo = async () => {
@@ -891,11 +925,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [fetchCloudBoard, onToast, session]
+    [fetchCloudBoard, isAdmin, onToast, session]
   );
 
   const deleteFinished = useCallback(
     async (job: FinishedJob, index: number) => {
+      if (!isAdmin) return;
       setFinished((p) => p.filter((j) => j.id !== job.id));
 
       const undo = async () => {
@@ -930,11 +965,12 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }
     },
-    [fetchCloudBoard, onToast, session]
+    [fetchCloudBoard, isAdmin, onToast, session]
   );
 
   const updateBoardDate = useCallback(
     (value: string) => {
+      if (!isAdmin) return;
       const upper = value.toUpperCase();
       setBoardDate(upper);
 
@@ -956,10 +992,11 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         }
       }, 420);
     },
-    [onToast, session]
+    [isAdmin, onToast, session]
   );
 
   const clearBoard = useCallback(async () => {
+    if (!isAdmin) return;
     const nextDate = todayCode();
     setPending([]);
     setRunning([]);
@@ -981,10 +1018,11 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
         markCloudWriteEnd(true, new Date().toISOString());
       }
     }
-  }, [fetchCloudBoard, onToast, session]);
+  }, [fetchCloudBoard, isAdmin, onToast, session]);
 
   const restoreFromBackup = useCallback(
     async (snapshot: BoardSnapshot) => {
+      if (!isAdmin) return;
       const clean = normalizeSnapshot(snapshot);
       if (!isCloudConfigured || !supabase || !session) {
         setBuckets({ pending: clean.pending, running: clean.running, finished: clean.finished });
@@ -1060,7 +1098,7 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
       markCloudWriteEnd(true, new Date().toISOString());
       onToast({ message: "Backup restored to live cloud board" });
     },
-    [fetchCloudBoard, onToast, session, setBuckets]
+    [fetchCloudBoard, isAdmin, onToast, session, setBuckets]
   );
 
   return {
@@ -1074,6 +1112,9 @@ export function useBoardSync({ onToast }: UseBoardSyncParams) {
     isCloudConfigured,
     authReady,
     session,
+    role,
+    roleReady,
+    isAdmin,
     userEmail: session?.user.email ?? null,
     signIn,
     signOut,

@@ -30,6 +30,7 @@ import {
   WifiOff,
   LogOut,
   RefreshCw,
+  Eye,
 } from "lucide-react";
 import { KLogo } from "./components/KLogo";
 import { LoginScreen } from "./components/LoginScreen";
@@ -118,6 +119,7 @@ export default function App() {
   const readyCount = board.finished.filter((f) => !f.delivered).length;
 
   const openAdd = (type: JobStatus, section?: string) => {
+    if (!board.isAdmin) return;
     setAddType(type);
     if (section) setAddSection(section);
     setAddName("");
@@ -127,6 +129,7 @@ export default function App() {
   };
 
   const submitAdd = () => {
+    if (!board.isAdmin) return;
     const name = addName.trim().toUpperCase();
     if (!name) return;
     if (addType === "pending") {
@@ -141,6 +144,7 @@ export default function App() {
   };
 
   const exportBackup = () => {
+    if (!board.isAdmin) return;
     const payload: BoardSnapshot = {
       version: 1,
       pending: board.pending,
@@ -162,6 +166,7 @@ export default function App() {
   };
 
   const handleRestoreFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    if (!board.isAdmin) return;
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -259,13 +264,15 @@ export default function App() {
 
   return (
     <div className="bg-board min-h-screen pb-10">
-      <input
-        ref={restoreInputRef}
-        type="file"
-        accept="application/json,.json"
-        className="hidden"
-        onChange={handleRestoreFile}
-      />
+      {board.isAdmin && (
+        <input
+          ref={restoreInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={handleRestoreFile}
+        />
+      )}
 
       {/* ============ SCREEN UI ============ */}
       <div className="no-print mx-auto max-w-[1440px] px-3 sm:px-5">
@@ -295,12 +302,18 @@ export default function App() {
 
               <div className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-slate-900">
                 <CalendarDays className="h-4 w-4 text-[#1e4fa3]" />
-                <input
-                  value={board.boardDate}
-                  onChange={(e) => board.updateBoardDate(e.target.value)}
-                  className="w-[86px] bg-transparent text-center font-display text-sm font-extrabold tracking-wider outline-none"
-                  aria-label="Board date"
-                />
+                {board.isAdmin ? (
+                  <input
+                    value={board.boardDate}
+                    onChange={(e) => board.updateBoardDate(e.target.value)}
+                    className="w-[86px] bg-transparent text-center font-display text-sm font-extrabold tracking-wider outline-none"
+                    aria-label="Board date"
+                  />
+                ) : (
+                  <span className="w-[86px] text-center font-display text-sm font-extrabold tracking-wider">
+                    {board.boardDate}
+                  </span>
+                )}
               </div>
 
               <button
@@ -309,13 +322,15 @@ export default function App() {
               >
                 <Printer className="h-4 w-4" /> Print Board
               </button>
-              <button
-                onClick={() => setShowResetConfirm(true)}
-                className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 active:scale-[0.98]"
-                title="Clear all jobs (asks for confirmation)"
-              >
-                <RotateCcw className="h-4 w-4" /> Reset
-              </button>
+              {board.isAdmin && (
+                <button
+                  onClick={() => setShowResetConfirm(true)}
+                  className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 active:scale-[0.98]"
+                  title="Clear all jobs (asks for confirmation)"
+                >
+                  <RotateCcw className="h-4 w-4" /> Reset
+                </button>
+              )}
             </div>
           </div>
 
@@ -324,6 +339,14 @@ export default function App() {
               PRODUCTION UPDATES <span className="text-yellow-300">{board.boardDate}</span>
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {board.syncMode === "cloud" && board.roleReady && !board.isAdmin && (
+                <span
+                  className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-yellow-200 ring-1 ring-white/25"
+                  title="Only admin can edit jobs on this board"
+                >
+                  <Eye className="h-3.5 w-3.5" /> View Only
+                </span>
+              )}
               {renderSyncBadge()}
               {board.syncMode === "cloud" && (
                 <>
@@ -479,27 +502,31 @@ export default function App() {
               </select>
             </div>
 
-            <button
-              onClick={exportBackup}
-              className="flex items-center gap-1.5 rounded-lg border-2 border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-              title="Download a JSON backup copy of the board"
-            >
-              <Download className="h-4 w-4" /> Backup
-            </button>
-            <button
-              onClick={() => restoreInputRef.current?.click()}
-              className="flex items-center gap-1.5 rounded-lg border-2 border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-              title="Restore jobs from a previously downloaded JSON backup"
-            >
-              <Upload className="h-4 w-4" /> Restore
-            </button>
+            {board.isAdmin && (
+              <>
+                <button
+                  onClick={exportBackup}
+                  className="flex items-center gap-1.5 rounded-lg border-2 border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                  title="Download a JSON backup copy of the board"
+                >
+                  <Download className="h-4 w-4" /> Backup
+                </button>
+                <button
+                  onClick={() => restoreInputRef.current?.click()}
+                  className="flex items-center gap-1.5 rounded-lg border-2 border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                  title="Restore jobs from a previously downloaded JSON backup"
+                >
+                  <Upload className="h-4 w-4" /> Restore
+                </button>
 
-            <button
-              onClick={() => openAdd("pending")}
-              className="flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-slate-800 active:scale-[0.98]"
-            >
-              <Plus className="h-4 w-4" /> Add Job
-            </button>
+                <button
+                  onClick={() => openAdd("pending")}
+                  className="flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-slate-800 active:scale-[0.98]"
+                >
+                  <Plus className="h-4 w-4" /> Add Job
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -532,13 +559,15 @@ export default function App() {
                           <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-[#e30613]">
                             {totalInSection}
                           </span>
-                          <button
-                            onClick={() => openAdd("pending", section)}
-                            className="flex h-6 w-6 items-center justify-center rounded-full bg-black/25 transition hover:bg-black/40"
-                            title={`Add to ${section}`}
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
+                          {board.isAdmin && (
+                            <button
+                              onClick={() => openAdd("pending", section)}
+                              className="flex h-6 w-6 items-center justify-center rounded-full bg-black/25 transition hover:bg-black/40"
+                              title={`Add to ${section}`}
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          )}
                         </span>
                       </div>
 
@@ -562,48 +591,52 @@ export default function App() {
                                 {idx + 1}
                               </span>
                               <span className="flex-1 truncate text-sm font-bold tracking-wide">{job.name}</span>
-                              <span className="hidden items-center gap-1 opacity-0 transition group-hover:opacity-100 sm:flex">
-                                <button
-                                  onClick={() => void board.movePendingToRunning(job)}
-                                  className="flex items-center gap-1 rounded-md bg-yellow-300 px-2.5 py-1.5 text-[11px] font-extrabold text-black ring-1 ring-black/20 hover:bg-yellow-400"
-                                  title="Start job — move to Running"
-                                >
-                                  <Play className="h-3.5 w-3.5" /> START
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    void board.deletePending(
-                                      job,
-                                      board.pending.findIndex((p) => p.id === job.id)
-                                    )
-                                  }
-                                  className="rounded-md bg-white p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-red-50 hover:text-red-600"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </span>
-                              <span className="flex items-center gap-1 sm:hidden">
-                                <button
-                                  onClick={() => void board.movePendingToRunning(job)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-md bg-yellow-300 text-black ring-1 ring-black/20"
-                                  title="Start job"
-                                >
-                                  <Play className="h-4 w-4" />
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    void board.deletePending(
-                                      job,
-                                      board.pending.findIndex((p) => p.id === job.id)
-                                    )
-                                  }
-                                  className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-slate-500 ring-1 ring-slate-200"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </span>
+                              {board.isAdmin && (
+                                <>
+                                  <span className="hidden items-center gap-1 opacity-0 transition group-hover:opacity-100 sm:flex">
+                                    <button
+                                      onClick={() => void board.movePendingToRunning(job)}
+                                      className="flex items-center gap-1 rounded-md bg-yellow-300 px-2.5 py-1.5 text-[11px] font-extrabold text-black ring-1 ring-black/20 hover:bg-yellow-400"
+                                      title="Start job — move to Running"
+                                    >
+                                      <Play className="h-3.5 w-3.5" /> START
+                                    </button>
+                                    <button
+                                      onClick={() =>
+                                        void board.deletePending(
+                                          job,
+                                          board.pending.findIndex((p) => p.id === job.id)
+                                        )
+                                      }
+                                      className="rounded-md bg-white p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-red-50 hover:text-red-600"
+                                      title="Delete"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  </span>
+                                  <span className="flex items-center gap-1 sm:hidden">
+                                    <button
+                                      onClick={() => void board.movePendingToRunning(job)}
+                                      className="flex h-8 w-8 items-center justify-center rounded-md bg-yellow-300 text-black ring-1 ring-black/20"
+                                      title="Start job"
+                                    >
+                                      <Play className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      onClick={() =>
+                                        void board.deletePending(
+                                          job,
+                                          board.pending.findIndex((p) => p.id === job.id)
+                                        )
+                                      }
+                                      className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-slate-500 ring-1 ring-slate-200"
+                                      title="Delete"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  </span>
+                                </>
+                              )}
                             </li>
                           ))}
                         </ul>
@@ -614,8 +647,12 @@ export default function App() {
               </div>
 
               <div className="flex items-center justify-between bg-slate-50 px-4 py-3 text-xs font-bold text-slate-500">
-                <span>Tip: Press START to move a pending job to Running.</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>
+                  {board.isAdmin
+                    ? "Tip: Press START to move a pending job to Running."
+                    : "Live view — only admin can edit jobs."}
+                </span>
+                {board.isAdmin ? <ArrowRight className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </div>
             </div>
           </section>
@@ -645,7 +682,9 @@ export default function App() {
                   <p className="mt-2 text-sm font-bold text-slate-500">
                     {q || locationFilter !== "ALL"
                       ? "No running jobs match your filter."
-                      : "No running jobs yet. Start a pending job or click Add running job."}
+                      : board.isAdmin
+                        ? "No running jobs yet. Start a pending job or click Add running job."
+                        : "No running jobs yet."}
                   </p>
                 </div>
               ) : (
@@ -674,17 +713,23 @@ export default function App() {
                         </div>
 
                         <div className="col-span-5 sm:col-span-3">
-                          <select
-                            value={job.location}
-                            onChange={(e) => void board.updateRunningLocation(job.id, e.target.value)}
-                            className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-extrabold tracking-wide outline-none focus:border-[#1e4fa3]"
-                          >
-                            {LOCATIONS.map((l) => (
-                              <option key={l} value={l}>
-                                {l}
-                              </option>
-                            ))}
-                          </select>
+                          {board.isAdmin ? (
+                            <select
+                              value={job.location}
+                              onChange={(e) => void board.updateRunningLocation(job.id, e.target.value)}
+                              className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-extrabold tracking-wide outline-none focus:border-[#1e4fa3]"
+                            >
+                              {LOCATIONS.map((l) => (
+                                <option key={l} value={l}>
+                                  {l}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="inline-flex w-full items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-extrabold tracking-wide text-slate-700">
+                              {job.location}
+                            </span>
+                          )}
                         </div>
 
                         <div className="col-span-12 mt-2 sm:col-span-4 sm:mt-0">
@@ -696,35 +741,37 @@ export default function App() {
                               {job.progress}%
                             </span>
                           </div>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <input
-                              type="range"
-                              min={0}
-                              max={100}
-                              value={job.progress}
-                              onChange={(e) => board.updateRunningProgress(job.id, parseInt(e.target.value, 10))}
-                              className="flex-1"
-                            />
-                            <button
-                              onClick={() => void board.moveRunningToFinished(job)}
-                              className="flex shrink-0 items-center gap-1 rounded-md bg-[#00a651] px-2.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-emerald-600"
-                              title="Mark finished"
-                            >
-                              <Check className="h-3.5 w-3.5" /> FINISH
-                            </button>
-                            <button
-                              onClick={() =>
-                                void board.deleteRunning(
-                                  job,
-                                  board.running.findIndex((r) => r.id === job.id)
-                                )
-                              }
-                              className="rounded-md bg-white p-1.5 text-slate-400 ring-1 ring-slate-200 hover:text-red-600"
-                              title="Delete"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
+                          {board.isAdmin && (
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                value={job.progress}
+                                onChange={(e) => board.updateRunningProgress(job.id, parseInt(e.target.value, 10))}
+                                className="flex-1"
+                              />
+                              <button
+                                onClick={() => void board.moveRunningToFinished(job)}
+                                className="flex shrink-0 items-center gap-1 rounded-md bg-[#00a651] px-2.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-emerald-600"
+                                title="Mark finished"
+                              >
+                                <Check className="h-3.5 w-3.5" /> FINISH
+                              </button>
+                              <button
+                                onClick={() =>
+                                  void board.deleteRunning(
+                                    job,
+                                    board.running.findIndex((r) => r.id === job.id)
+                                  )
+                                }
+                                className="rounded-md bg-white p-1.5 text-slate-400 ring-1 ring-slate-200 hover:text-red-600"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </li>
@@ -740,12 +787,14 @@ export default function App() {
                   </div>
                   <span className="font-display text-sm font-black">{avgProgress}%</span>
                 </div>
-                <button
-                  onClick={() => openAdd("running")}
-                  className="flex items-center gap-1.5 text-xs font-extrabold text-[#1e4fa3] hover:underline"
-                >
-                  <Plus className="h-4 w-4" /> Add running job
-                </button>
+                {board.isAdmin && (
+                  <button
+                    onClick={() => openAdd("running")}
+                    className="flex items-center gap-1.5 text-xs font-extrabold text-[#1e4fa3] hover:underline"
+                  >
+                    <Plus className="h-4 w-4" /> Add running job
+                  </button>
+                )}
               </div>
             </section>
 
@@ -795,44 +844,65 @@ export default function App() {
                       </span>
 
                       <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          placeholder="Qty"
-                          value={job.qty ?? ""}
-                          onChange={(e) => {
-                            const v = e.target.value === "" ? null : parseInt(e.target.value, 10);
-                            board.updateFinishedQty(job.id, isNaN(v as number) ? null : v);
-                          }}
-                          className="w-24 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center text-sm font-extrabold tabular-nums outline-none focus:border-[#00a651]"
-                        />
+                        {board.isAdmin ? (
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Qty"
+                            value={job.qty ?? ""}
+                            onChange={(e) => {
+                              const v = e.target.value === "" ? null : parseInt(e.target.value, 10);
+                              board.updateFinishedQty(job.id, isNaN(v as number) ? null : v);
+                            }}
+                            className="w-24 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center text-sm font-extrabold tabular-nums outline-none focus:border-[#00a651]"
+                          />
+                        ) : (
+                          <span className="min-w-[48px] text-right text-sm font-extrabold tabular-nums text-slate-800">
+                            {job.qty !== null ? job.qty.toLocaleString() : "—"}
+                          </span>
+                        )}
                         <span className="text-xs font-black text-slate-500">PS</span>
                       </div>
 
-                      <button
-                        onClick={() => void board.toggleFinishedDelivered(job)}
-                        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold ring-1 transition ${
-                          job.delivered
-                            ? "bg-slate-900 text-white ring-slate-900"
-                            : "bg-white text-emerald-700 ring-emerald-200 hover:bg-emerald-50"
-                        }`}
-                      >
-                        {job.delivered ? <CircleCheck className="h-3.5 w-3.5" /> : <Truck className="h-3.5 w-3.5" />}
-                        {job.delivered ? "DELIVERED" : "READY"}
-                      </button>
+                      {board.isAdmin ? (
+                        <button
+                          onClick={() => void board.toggleFinishedDelivered(job)}
+                          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold ring-1 transition ${
+                            job.delivered
+                              ? "bg-slate-900 text-white ring-slate-900"
+                              : "bg-white text-emerald-700 ring-emerald-200 hover:bg-emerald-50"
+                          }`}
+                        >
+                          {job.delivered ? <CircleCheck className="h-3.5 w-3.5" /> : <Truck className="h-3.5 w-3.5" />}
+                          {job.delivered ? "DELIVERED" : "READY"}
+                        </button>
+                      ) : (
+                        <span
+                          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold ring-1 ${
+                            job.delivered
+                              ? "bg-slate-900 text-white ring-slate-900"
+                              : "bg-white text-emerald-700 ring-emerald-200"
+                          }`}
+                        >
+                          {job.delivered ? <CircleCheck className="h-3.5 w-3.5" /> : <Truck className="h-3.5 w-3.5" />}
+                          {job.delivered ? "DELIVERED" : "READY"}
+                        </span>
+                      )}
 
-                      <button
-                        onClick={() =>
-                          void board.deleteFinished(
-                            job,
-                            board.finished.findIndex((f) => f.id === job.id)
-                          )
-                        }
-                        className="rounded-md bg-white p-1.5 text-slate-400 ring-1 ring-slate-200 hover:text-red-600"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {board.isAdmin && (
+                        <button
+                          onClick={() =>
+                            void board.deleteFinished(
+                              job,
+                              board.finished.findIndex((f) => f.id === job.id)
+                            )
+                          }
+                          className="rounded-md bg-white p-1.5 text-slate-400 ring-1 ring-slate-200 hover:text-red-600"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -846,12 +916,14 @@ export default function App() {
                   </span>
                   <span className="ml-2 text-emerald-700">({readyCount} waiting pickup)</span>
                 </p>
-                <button
-                  onClick={() => openAdd("finished")}
-                  className="flex items-center gap-1.5 text-xs font-extrabold text-[#00a651] hover:underline"
-                >
-                  <Plus className="h-4 w-4" /> Add finished job
-                </button>
+                {board.isAdmin && (
+                  <button
+                    onClick={() => openAdd("finished")}
+                    className="flex items-center gap-1.5 text-xs font-extrabold text-[#00a651] hover:underline"
+                  >
+                    <Plus className="h-4 w-4" /> Add finished job
+                  </button>
+                )}
               </div>
             </section>
           </div>
@@ -860,7 +932,9 @@ export default function App() {
         <p className="mt-6 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
           Kabeer Packaging SPC • Production Board •{" "}
           {board.syncMode === "cloud"
-            ? "Live cloud sync active across all staff devices"
+            ? board.isAdmin
+              ? "Live cloud sync active across all staff devices"
+              : "Live view-only board synced across all staff devices"
             : board.syncMode === "file"
               ? "Auto-saved to data/production-board.json on this PC"
               : "Browser local copy active — add Supabase keys for team cloud sync"}
@@ -874,37 +948,41 @@ export default function App() {
         finished={board.finished}
       />
 
-      <AddJobModal
-        open={showAdd}
-        addType={addType}
-        addName={addName}
-        addSection={addSection}
-        addLocation={addLocation}
-        addQty={addQty}
-        addProgress={addProgress}
-        onClose={() => setShowAdd(false)}
-        onChangeType={setAddType}
-        onChangeName={setAddName}
-        onChangeSection={setAddSection}
-        onChangeLocation={setAddLocation}
-        onChangeQty={setAddQty}
-        onChangeProgress={setAddProgress}
-        onSubmit={submitAdd}
-      />
+      {board.isAdmin && (
+        <>
+          <AddJobModal
+            open={showAdd}
+            addType={addType}
+            addName={addName}
+            addSection={addSection}
+            addLocation={addLocation}
+            addQty={addQty}
+            addProgress={addProgress}
+            onClose={() => setShowAdd(false)}
+            onChangeType={setAddType}
+            onChangeName={setAddName}
+            onChangeSection={setAddSection}
+            onChangeLocation={setAddLocation}
+            onChangeQty={setAddQty}
+            onChangeProgress={setAddProgress}
+            onSubmit={submitAdd}
+          />
 
-      <ResetConfirmModal
-        open={showResetConfirm}
-        totalJobs={totalJobs}
-        isCloud={board.syncMode === "cloud"}
-        onClose={() => setShowResetConfirm(false)}
-        onBackup={exportBackup}
-        onConfirm={() => {
-          void board.clearBoard();
-          setSearch("");
-          setLocationFilter("ALL");
-          setShowResetConfirm(false);
-        }}
-      />
+          <ResetConfirmModal
+            open={showResetConfirm}
+            totalJobs={totalJobs}
+            isCloud={board.syncMode === "cloud"}
+            onClose={() => setShowResetConfirm(false)}
+            onBackup={exportBackup}
+            onConfirm={() => {
+              void board.clearBoard();
+              setSearch("");
+              setLocationFilter("ALL");
+              setShowResetConfirm(false);
+            }}
+          />
+        </>
+      )}
 
       {toast && (
         <div className="no-print fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-24px)] -translate-x-1/2">
