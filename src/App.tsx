@@ -352,7 +352,7 @@ export default function App() {
           <div className="rounded-xl border-2 border-black bg-white p-4 shadow-[4px_4px_0_#0f172a]">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-500">Pending Jobs</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-500">Running Jobs</p>
                 <p className="font-display mt-1 text-4xl font-black leading-none">{board.pending.length}</p>
                 <p className="mt-2 text-xs font-semibold text-slate-500">Across {PENDING_SECTIONS.length} sections</p>
               </div>
@@ -368,7 +368,7 @@ export default function App() {
           <div className="rounded-xl border-2 border-black bg-white p-4 shadow-[4px_4px_0_#0f172a]">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-500">Running Jobs</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-slate-500">Job Status</p>
                 <p className="font-display mt-1 text-4xl font-black leading-none">{board.running.length}</p>
                 <p className="mt-2 text-xs font-semibold text-slate-500">Avg progress {avgProgress}%</p>
               </div>
@@ -509,7 +509,7 @@ export default function App() {
           <section className="col-span-12 xl:col-span-5">
             <div className="overflow-hidden rounded-xl border-[3px] border-black bg-white shadow-[6px_6px_0_#0f172a]">
               <div className="border-b-[3px] border-black bg-white px-4 py-3 text-center">
-                <p className="font-display text-lg font-black tracking-[0.2em] text-[#1e4fa3]">PENDING JOB</p>
+                <p className="font-display text-lg font-black tracking-[0.2em] text-[#1e4fa3]">RUNNING JOB</p>
                 <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                   {filteredPending.length} jobs waiting • {board.pending.length} total
                 </p>
@@ -626,7 +626,7 @@ export default function App() {
             <section className="overflow-hidden rounded-xl border-[3px] border-black bg-white shadow-[6px_6px_0_#0f172a]">
               <div className="grid grid-cols-12 items-center bg-yellow-300 px-3 py-2.5 text-black sm:px-4">
                 <div className="col-span-7 sm:col-span-5">
-                  <p className="font-display text-sm font-black tracking-widest sm:text-base">RUNNING JOB</p>
+                  <p className="font-display text-sm font-black tracking-widest sm:text-base">JOB STATUS</p>
                   <p className="text-[10px] font-bold uppercase tracking-widest opacity-60">
                     {filteredRunning.length} on floor
                   </p>

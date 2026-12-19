@@ -84,7 +84,7 @@ export function PrintBoard({ boardDate, pending, running, finished }: PrintBoard
             borderBottom: "1px solid #000",
           }}
         >
-          PENDING JOB
+          RUNNING JOB
         </div>
 
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -144,7 +144,7 @@ export function PrintBoard({ boardDate, pending, running, finished }: PrintBoard
                   ...EXACT_COLOR,
                 }}
               >
-                RUNNING JOB
+                JOB STATUS
               </th>
               <th
                 style={{
