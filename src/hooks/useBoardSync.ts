@@ -5,6 +5,7 @@ import {
   emptyBoard,
   isUuid,
   isValidSnapshot,
+  normalizeSection,
   normalizeSnapshot,
   SECTION_TO_LOCATION,
   todayCode,
@@ -60,7 +61,7 @@ function rowsToBuckets(rows: JobRow[]): {
       pending.push({
         id: r.id,
         name: r.name,
-        section: r.section || "PRINTING SECTION",
+        section: normalizeSection(r.section),
         sortOrder: r.sort_order,
         updatedAt: r.updated_at,
         updatedBy: r.updated_by,
@@ -109,7 +110,7 @@ function applyRowToBuckets(
     pending.push({
       id: row.id,
       name: row.name,
-      section: row.section || "PRINTING SECTION",
+      section: normalizeSection(row.section),
       sortOrder: row.sort_order,
       updatedAt: row.updated_at,
       updatedBy: row.updated_by,

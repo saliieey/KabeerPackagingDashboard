@@ -77,7 +77,7 @@ export const PENDING_SECTIONS = [
   "CUTTING SECTION",
   "DIE CUTTING SECTION",
   "FOILING & EMBOSSING",
-  "FINAL MAKING SECTION",
+  "MANUAL MAKING SECTION",
 ] as const;
 
 export const LOCATIONS = [
@@ -97,8 +97,19 @@ export const SECTION_TO_LOCATION: Record<string, string> = {
   "CUTTING SECTION": "CUTTING",
   "DIE CUTTING SECTION": "DIE CUTTING",
   "FOILING & EMBOSSING": "FOILING & EMBOSSING",
-  "FINAL MAKING SECTION": "MANUAL",
+  "MANUAL MAKING SECTION": "MANUAL",
 };
+
+const LEGACY_SECTION_MAP: Record<string, string> = {
+  "FINAL MAKING SECTION": "MANUAL MAKING SECTION",
+};
+
+/** Maps legacy renamed section names so existing saved/cloud jobs never disappear. */
+export function normalizeSection(section: string | null | undefined): string {
+  const raw = (section || "").trim();
+  if (!raw) return PENDING_SECTIONS[0];
+  return LEGACY_SECTION_MAP[raw] ?? raw;
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -151,7 +162,7 @@ export function normalizeSnapshot(raw: BoardSnapshot): BoardSnapshot {
       .map((j, idx) => ({
         id: j.id,
         name: j.name.trim().toUpperCase(),
-        section: j.section,
+        section: normalizeSection(j.section),
         sortOrder: typeof j.sortOrder === "number" ? j.sortOrder : idx,
         updatedAt: typeof j.updatedAt === "string" ? j.updatedAt : null,
         updatedBy: typeof j.updatedBy === "string" ? j.updatedBy : null,
